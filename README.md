@@ -1,7 +1,7 @@
 # Real-Time Retail Sales Analysis — Big Data Lambda Pipeline
 
 **Stack:** Docker · Hadoop (HDFS + YARN) · Kafka · Spark (Structured Streaming + Batch) · HBase · Python  
-**Authors:** Youssef ben Haj Hassine & Slah Eddine Bellagha — *ISIMG (LSIM3 Groupe A, A.U. 2026–2027)*
+**Authors:** Youssef ben Haj Hassine
 
 An end-to-end **Lambda Architecture** mini-project simulating real-time purchases across 6 Tunisian retail branches (`Tunis`, `Sfax`, `Sousse`, `Bizerte`, `Nabeul`, `Monastir`). The pipeline ingests events via **Kafka**, processes live micro-batches and historical archives with **Spark**, stores aggregated views in **HBase**, and visualizes both layers in a zero-dependency web dashboard.
 
@@ -135,5 +135,4 @@ Prefixing keys (`store:`, `category:`, `payment:`) lets a single HBase table ser
 
 ---
 
-## Credits
-Built on top of the course Hadoop cluster Docker image (`liliasfaxi/hadoop-cluster:latest`) for the ISIMG FISE3 / LSIM3 Big Data curriculum.
+
