@@ -1,0 +1,13 @@
+# Runtime / generated files
+app/live_snapshot.json
+app/live_snapshot.json.tmp
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+*.log

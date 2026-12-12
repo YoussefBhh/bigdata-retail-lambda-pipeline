@@ -1,0 +1,43 @@
+# Mini project: real-time sales pipeline
+# Kafka -> Spark Structured Streaming -> HDFS -> Spark batch -> HBase
+# One master + 2 workers, built on the course image (Hadoop 3, Spark 3.5, Kafka 3.6, HBase 2.5)
+
+services:
+  hadoop-master:
+    image: liliasfaxi/hadoop-cluster:latest
+    container_name: mp-hadoop-master
+    hostname: hadoop-master
+    command: sh -c "service ssh start; tail -f /dev/null"
+    ports:
+      - "9870:9870"   # HDFS NameNode UI
+      - "8088:8088"   # YARN ResourceManager UI
+      - "16010:16010" # HBase Master UI
+      - "4040:4040"   # Spark UI (streaming job)
+    volumes:
+      - ./app:/root/projet
+    depends_on:
+      - hadoop-worker1
+      - hadoop-worker2
+    networks: [hadoop]
+
+  hadoop-worker1:
+    image: liliasfaxi/hadoop-cluster:latest
+    container_name: mp-hadoop-worker1
+    hostname: hadoop-worker1
+    command: sh -c "service ssh start; tail -f /dev/null"
+    ports:
+      - "8040:8042"
+    networks: [hadoop]
+
+  hadoop-worker2:
+    image: liliasfaxi/hadoop-cluster:latest
+    container_name: mp-hadoop-worker2
+    hostname: hadoop-worker2
+    command: sh -c "service ssh start; tail -f /dev/null"
+    ports:
+      - "8041:8042"
+    networks: [hadoop]
+
+networks:
+  hadoop:
+    name: mp-hadoop

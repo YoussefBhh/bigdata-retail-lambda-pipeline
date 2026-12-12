@@ -1,0 +1,145 @@
+=====================================================================
+ MINI PROJECT BIG DATA - COMMANDS
+ Docker + Hadoop (HDFS/YARN) + Kafka + Spark + HBase
+=====================================================================
+
+Pipeline:
+  producer.py -> Kafka (topic "purchases") -> Spark Streaming -> HDFS /projet/raw + live_snapshot.json
+  HDFS /projet/raw -> Spark batch (YARN) -> HDFS /projet/stats -> HBase table "sales_stats"
+  Visual Dashboard (http://localhost:8500) reads live_snapshot.json + HBase REST (:8070)
+
+Before you start: open Docker Desktop and wait until it says "Engine running".
+
+
+---------------------------------------------------------------------
+ STEP 1 - Start the cluster  (PowerShell on Windows)
+---------------------------------------------------------------------
+
+cd MiniProjet_BigData   # inside the cloned repository folder
+
+docker compose up -d
+
+docker exec -it mp-hadoop-master bash /root/projet/start-services.sh
+
+-> At the end, "jps" must show: NameNode, ResourceManager, HMaster,
+   HRegionServer, HQuorumPeer, Kafka, RESTServer
+
+
+---------------------------------------------------------------------
+ STEP 2 - TERMINAL 1 : Spark Streaming job (Kafka -> HDFS + console)
+---------------------------------------------------------------------
+
+docker exec -it mp-hadoop-master bash
+
+spark-submit --master "local[2]" --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0 /root/projet/streaming_job.py
+
+-> Leave it running. It prints revenue per store every 10 seconds.
+   (First run downloads the Kafka connector: needs internet.)
+
+
+---------------------------------------------------------------------
+ STEP 3 - TERMINAL 2 : Kafka producer (send purchases)
+---------------------------------------------------------------------
+
+docker exec -it mp-hadoop-master bash
+
+cd /root/projet
+
+python3 producer.py --rate 5 | kafka-console-producer.sh --bootstrap-server localhost:9092 --topic purchases
+
+-> Wait about 1 minute, watch Terminal 1 update,
+   then press Ctrl+C in BOTH terminals.
+
+Optional checks (in a container terminal):
+
+kafka-topics.sh --list --bootstrap-server localhost:9092
+
+kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic purchases --from-beginning --max-messages 5
+
+hdfs dfs -ls /projet/raw
+
+hdfs dfs -cat /projet/raw/part-* | head
+
+
+---------------------------------------------------------------------
+ STEP 4 - Spark batch job on YARN (HDFS -> statistics -> HDFS)
+---------------------------------------------------------------------
+
+spark-submit --master yarn /root/projet/batch_job.py
+
+hdfs dfs -cat /projet/stats/part-*
+
+
+---------------------------------------------------------------------
+ STEP 5 - Load the statistics into HBase
+---------------------------------------------------------------------
+
+bash /root/projet/load_hbase.sh
+
+
+---------------------------------------------------------------------
+ STEP 6 - Query HBase
+---------------------------------------------------------------------
+
+hbase shell
+
+  list
+  scan 'sales_stats'
+  get 'sales_stats', 'store:Tunis'
+  scan 'sales_stats', {ROWPREFIXFILTER => 'store:'}
+  scan 'sales_stats', {ROWPREFIXFILTER => 'category:'}
+  scan 'sales_stats', {ROWPREFIXFILTER => 'payment:'}
+  count 'sales_stats'
+  exit
+
+
+---------------------------------------------------------------------
+ STEP 7 - Visual Dashboard (on Windows PowerShell)
+---------------------------------------------------------------------
+
+python app\dashboard.py
+
+-> Opens http://localhost:8500 showing live revenue curve, live store
+   revenue, high-value alerts (>= 500 DT), and HBase batch charts.
+
+
+---------------------------------------------------------------------
+ WEB INTERFACES (in your browser, good for report screenshots)
+---------------------------------------------------------------------
+
+HDFS   : http://localhost:9870   (Utilities > Browse the file system > /projet)
+YARN   : http://localhost:8088   (see the batch job and ImportTsv job)
+HBase  : http://localhost:16010  (table sales_stats)
+Spark  : http://localhost:4040   (only while the streaming job runs)
+
+
+---------------------------------------------------------------------
+ STOP / RESTART
+---------------------------------------------------------------------
+
+Stop everything (keeps cached jars for offline demo tomorrow!):
+docker compose stop
+
+Resume later (after stop):
+docker compose start
+docker exec -it mp-hadoop-master bash /root/projet/start-services.sh
+
+Full teardown (deletes containers & cached jars):
+docker compose down
+
+Start again from zero data (inside the container):
+hdfs dfs -rm -r /projet/raw /projet/stats /projet/checkpoints
+echo "disable 'sales_stats'; drop 'sales_stats'" | hbase shell -n
+
+
+---------------------------------------------------------------------
+ TROUBLESHOOTING
+---------------------------------------------------------------------
+
+- "port is already allocated": the old course containers are running.
+  Stop them:  docker stop hadoop-master hadoop-worker1 hadoop-worker2
+
+- Kafka not in jps: run again inside the container
+  kafka-server-start.sh -daemon $KAFKA_HOME/config/server.properties
+
+- HDFS in safe mode:  hdfs dfsadmin -safemode leave
